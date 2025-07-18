@@ -1,0 +1,198 @@
+use bevy::prelude::*;
+use crate::components::{InputIme, TextInputFocus, CursorBlink, PreeditUnderline};
+use crate::font_metrics::{FontMetricsResource, TextLayoutInfo};
+use crate::CursorBlinkConfig;
+
+/// テキストレンダリングシステム
+pub fn text_render_system(
+    mut query: Query<(&InputIme, &mut Text2d, &TextFont), (With<TextInputFocus>, Changed<InputIme>)>,
+    _font_metrics: Res<FontMetricsResource>,
+) {
+    for (input_ime, mut text_2d, _text_font) in query.iter_mut() {
+        // 表示テキストを構築
+        let display_text = build_display_text(&input_ime);
+        
+        // InputImeが変更された場合のみ更新
+        **text_2d = display_text;
+    }
+}
+
+/// カーソルレンダリングシステム
+pub fn cursor_render_system(
+    mut commands: Commands,
+    input_query: Query<(Entity, &InputIme, &Transform, &TextFont), With<TextInputFocus>>,
+    font_metrics: Res<FontMetricsResource>,
+    _cursor_query: Query<(&mut Transform, &mut Sprite), (With<CursorBlink>, Without<TextInputFocus>)>,
+    existing_cursors: Query<Entity, With<CursorBlink>>,
+    blink_config: Res<CursorBlinkConfig>,
+) {
+    // 既存のカーソルを削除
+    for cursor_entity in existing_cursors.iter() {
+        commands.entity(cursor_entity).despawn();
+    }
+    
+    for (_entity, input_ime, text_transform, text_font) in input_query.iter() {
+        // カーソル位置を計算
+        let cursor_pos = calculate_cursor_position(input_ime, text_font, &font_metrics);
+        
+        // カーソルを作成
+        let _cursor = commands.spawn((
+            Sprite {
+                color: Color::WHITE,
+                custom_size: Some(Vec2::new(2.0, text_font.font_size)),
+                ..default()
+            },
+            Transform::from_translation(Vec3::new(
+                text_transform.translation.x + cursor_pos.x,
+                text_transform.translation.y + cursor_pos.y,
+                cursor_pos.z,
+            )),
+            GlobalTransform::default(),
+            Visibility::Visible,
+            InheritedVisibility::default(),
+            ViewVisibility::default(),
+            CursorBlink {
+                timer: Timer::from_seconds(blink_config.interval, TimerMode::Repeating),
+                visible: true,
+            },
+        )).id();
+    }
+}
+
+/// カーソル点滅システム
+pub fn cursor_blink_system(
+    mut cursor_query: Query<(&mut CursorBlink, &mut Visibility)>,
+    time: Res<Time>,
+) {
+    for (mut cursor_blink, mut visibility) in cursor_query.iter_mut() {
+        cursor_blink.timer.tick(time.delta());
+        
+        if cursor_blink.timer.just_finished() {
+            cursor_blink.visible = !cursor_blink.visible;
+            *visibility = if cursor_blink.visible {
+                Visibility::Visible
+            } else {
+                Visibility::Hidden
+            };
+        }
+    }
+}
+
+/// カーソル点滅の初期化システム
+pub fn setup_cursor_blink_system(
+    _commands: Commands,
+    _blink_config: Res<CursorBlinkConfig>,
+) {
+    // 必要に応じて設定を適用
+}
+
+/// 表示用テキストを構築
+fn build_display_text(input_ime: &InputIme) -> String {
+    let text = input_ime.text();
+    let cursor_pos = input_ime.cursor_pos();
+    
+    // IMEプリエディット中のテキストを追加
+    if let Some(preedit_state) = input_ime.preedit_state() {
+        // カーソル位置でテキストを分割
+        let chars: Vec<char> = text.chars().collect();
+        let before: String = chars.iter().take(cursor_pos).collect();
+        let after: String = chars.iter().skip(cursor_pos).collect();
+        
+        // 確定テキスト + プリエディットテキスト + 残りのテキスト
+        format!("{}{}{}", before, preedit_state.text, after)
+    } else {
+        text.to_string()
+    }
+}
+
+/// カーソル位置を計算
+fn calculate_cursor_position(
+    input_ime: &InputIme,
+    text_font: &TextFont,
+    font_metrics: &FontMetricsResource,
+) -> Vec3 {
+    let text = input_ime.text();
+    let cursor_pos = input_ime.cursor_pos();
+    
+    if text.is_empty() {
+        return Vec3::ZERO;
+    }
+    
+    let layout_info = TextLayoutInfo::calculate(text, text_font.font_size, font_metrics.metrics());
+    
+    // カーソルがある行と行内オフセットを取得
+    let line_index = layout_info.char_pos_to_line(cursor_pos);
+    let line_offset = layout_info.char_pos_to_line_offset(cursor_pos);
+    
+    // 行の開始位置を取得
+    let line_start = layout_info.line_starts[line_index];
+    let line_text: String = text.chars().skip(line_start).take(line_offset).collect();
+    
+    // X座標を計算
+    let x = font_metrics.metrics().measure_text_width(&line_text, text_font.font_size);
+    
+    // Y座標（行の高さ * 行番号）
+    let line_height = font_metrics.metrics().line_height(text_font.font_size);
+    let y = -(line_index as f32 * line_height);
+    
+    Vec3::new(x, y, 0.1) // Z座標は少し前面に配置
+}
+
+/// プリエディットテキストのアンダーライン表示システム
+pub fn preedit_underline_system(
+    mut commands: Commands,
+    input_query: Query<(Entity, &InputIme, &Transform, &TextFont), With<TextInputFocus>>,
+    _font_metrics: Res<FontMetricsResource>,
+    mut underline_query: Query<(Entity, &mut Transform, &mut Sprite, &mut Visibility), (With<PreeditUnderline>, Without<TextInputFocus>)>,
+) {
+    // 既存のアンダーラインを非表示にする
+    for (_, _, _, mut visibility) in underline_query.iter_mut() {
+        *visibility = Visibility::Hidden;
+    }
+    
+    for (entity, input_ime, text_transform, text_font) in input_query.iter() {
+        if let Some(preedit_state) = input_ime.preedit_state() {
+            if !preedit_state.text.is_empty() {
+                // カーソル位置までの幅を計算
+                let text_before_cursor: String = input_ime.text().chars().take(input_ime.cursor_pos()).collect();
+                let mut start_x = 0.0;
+                for ch in text_before_cursor.chars() {
+                    if ch.is_ascii() {
+                        start_x += text_font.font_size * 0.6;
+                    } else {
+                        start_x += text_font.font_size * 1.0;
+                    }
+                }
+                
+                // プリエディットテキストの幅を計算
+                let mut preedit_width = 0.0;
+                for ch in preedit_state.text.chars() {
+                    if ch.is_ascii() {
+                        preedit_width += text_font.font_size * 0.6;
+                    } else {
+                        preedit_width += text_font.font_size * 1.0;
+                    }
+                }
+                
+                // アンダーライン用のスプライトを作成
+                let underline_entity = commands.spawn((
+                    Sprite {
+                        color: Color::WHITE,
+                        custom_size: Some(Vec2::new(preedit_width, 2.0)),
+                        ..default()
+                    },
+                    Transform::from_translation(Vec3::new(
+                        text_transform.translation.x + start_x + preedit_width * 0.5,
+                        text_transform.translation.y - text_font.font_size * 0.4,
+                        0.05
+                    )),
+                    Visibility::Visible,
+                    PreeditUnderline,
+                )).id();
+                
+                // 親エンティティの子として追加
+                commands.entity(entity).add_child(underline_entity);
+            }
+        }
+    }
+}

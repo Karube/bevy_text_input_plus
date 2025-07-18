@@ -1,0 +1,18 @@
+[package]
+name = "bevy_text_input_plus"
+version = "0.1.0"
+edition = "2021"
+authors = ["bevy_text_input_plus contributors"]
+description = "IME-compatible multi-line text input plugin for Bevy game engine"
+repository = "https://github.com/yourusername/bevy_text_input_plus"
+license = "MIT OR Apache-2.0"
+keywords = ["bevy", "text-input", "ime", "gamedev", "plugin"]
+categories = ["game-development", "gui"]
+readme = "README.md"
+
+[dependencies]
+bevy = "0.16"
+cosmic-text = "0.12"
+
+[dev-dependencies]
+bevy = { version = "0.16", features = ["dynamic_linking"] }
