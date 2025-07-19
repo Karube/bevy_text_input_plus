@@ -29,6 +29,9 @@ This project is actively developed and has a working implementation:
    - `CursorBlink` - Cursor animation state
    - `TextInputFocus` - Focus state marker
    - `History` - Undo/redo buffer
+   - `TextFieldBorder` - Border configuration for text fields
+   - `BorderBackground` - Background rendering component
+   - `BorderFrame` - Frame rendering component
 
 ### Key Technical Decisions
 
@@ -79,7 +82,9 @@ bevy_text_input_plus/
 │   ├── systems/           # Bevy systems
 │   │   ├── input.rs       # Keyboard/IME event handling
 │   │   ├── render.rs      # Text/caret/preedit rendering
-│   │   └── focus.rs       # Focus management
+│   │   ├── focus.rs       # Focus management
+│   │   ├── border.rs      # Border and background rendering
+│   │   └── mod.rs         # System module exports
 │   ├── font_metrics.rs    # Font measurement abstraction
 │   └── undo_redo.rs       # History buffer implementation
 ├── examples/
@@ -130,11 +135,21 @@ The core of this plugin is proper IME event handling:
 ## System Architecture
 
 The plugin uses a chained system approach to ensure proper execution order:
-1. Input systems process keyboard and IME events
-2. Focus management systems handle field selection
-3. Rendering systems update text display and cursor
 
-Systems are registered in the `Update` schedule with `.chain()` to guarantee ordering.
+**Phase 1 - Input Processing** (chained before RenderSystems):
+1. Focus management systems (`focus_system`, `tab_focus_system`, `ensure_focus_state`)
+2. Input systems (`keyboard_input_system`, `ime_event_system`)
+
+**Phase 2 - Rendering** (in RenderSystems set):
+1. Text rendering (`text_render_system`)
+2. IME position updates (`ime_position_system`)
+3. Border management (`border_management_system`, `border_color_update_system`)
+
+**Other schedules**:
+- `Startup`: Cursor blink setup
+- `PostStartup`: Focus state initialization
+
+Systems are registered with `.chain()` and system sets to guarantee proper execution order.
 
 ## File Encoding
 
@@ -144,12 +159,21 @@ Systems are registered in the `Update` schedule with `.chain()` to guarantee ord
 
 ## Current Known Issues
 
-### High Priority: IME Candidate Window Positioning
-The IME candidate window positioning has been implemented but may need refinement:
-- Uses TextLayoutInfo to calculate cursor position
-- Accounts for text alignment (center vs left)
-- Updates `window.ime_position` dynamically
-- See `src/systems/render.rs` for implementation details
+Based on the todo.md file, current development priorities are:
+
+### Medium Priority Issues
+- **Cursor Display**: Cursor visibility and positioning improvements needed
+- **Preedit Display**: IME composition text underline display missing
+
+### Low Priority Features (Future Development)
+- **Keyboard Shortcuts**: Ctrl+A, Ctrl+C, Ctrl+V support
+- **Multi-line Support**: Enter key for line breaks
+- **Text Selection**: Mouse drag and Shift+arrow selection
+
+### Implemented Features
+- IME candidate window positioning (uses TextLayoutInfo and updates `window.ime_position`)
+- Border rendering system for text fields
+- Basic text input and IME integration
 
 ## Future Versions
 
@@ -174,3 +198,11 @@ Always use context7 to refer to the Bevy 0.16 documentation when you need to loo
 - Run `cargo test` to ensure existing tests pass
 - Run `cargo check` for quick compilation checks
 - Test examples with `cargo run --example basic_input` or `cargo run --example multiline_mac`
+
+## External References and Helpful Resources
+
+- If you have any problems or questions, always refer to https://github.com/bevyengine/bevy/tree/main/examples
+
+## Documentation Reference Guidelines
+
+- Always use deepwiki to refer to the bevy0.16 documentation

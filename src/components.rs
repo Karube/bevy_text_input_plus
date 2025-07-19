@@ -302,21 +302,17 @@ impl TextFieldBorder {
     }
     
     /// カスタム色で境界線を作成
-    pub fn with_colors(focused: Color, unfocused: Color) -> Self {
-        Self {
-            focused_color: focused,
-            unfocused_color: unfocused,
-            ..default()
-        }
+    pub fn with_colors(mut self, focused: Color, unfocused: Color) -> Self {
+        self.focused_color = focused;
+        self.unfocused_color = unfocused;
+        self
     }
     
     /// カスタムサイズで境界線を作成
-    pub fn with_size(width: f32, height: f32) -> Self {
-        Self {
-            width,
-            height,
-            ..default()
-        }
+    pub fn with_size(mut self, width: f32, height: f32) -> Self {
+        self.width = width;
+        self.height = height;
+        self
     }
     
     /// 背景色を設定

@@ -57,7 +57,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             .with_color(Color::WHITE)
             .with_position(Vec3::new(0.0, 150.0, 0.0))
             .with_max_chars(1000)
-            .with_text_alignment(JustifyText::Left),
+            .with_text_alignment(Justify::Left),
         MainTextArea,
     ));
 

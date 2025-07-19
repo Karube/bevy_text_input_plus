@@ -42,8 +42,16 @@ impl FontMetrics for CosmicFontMetrics {
             return 0.0;
         }
 
-        // 暫定的に簡単な幅計算を使用（cosmic-textの詳細な実装は後で）
-        text.chars().count() as f32 * font_size * 0.6
+        // 暫定的に簡単な幅計算を使用（日本語文字は約1.0倍、ASCII文字は0.6倍）
+        let mut width = 0.0;
+        for ch in text.chars() {
+            if ch.is_ascii() {
+                width += font_size * 0.6;
+            } else {
+                width += font_size * 1.0; // 日本語文字などはフォントサイズと同じ幅
+            }
+        }
+        width
     }
 
     fn measure_text_width_to_pos(&self, text: &str, char_pos: usize, font_size: f32) -> f32 {

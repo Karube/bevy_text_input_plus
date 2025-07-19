@@ -17,7 +17,8 @@ pub use crate::bundle::{InputImeBundle, CursorBundle};
 
 // Components
 pub use crate::components::{
-    InputIme, ImePreEditState, TextInputFocus, CursorBlink, PreeditUnderline
+    InputIme, ImePreEditState, TextInputFocus, CursorBlink, PreeditUnderline,
+    TextFieldBorder, BorderBackground, BorderFrame
 };
 
 // Font metrics
