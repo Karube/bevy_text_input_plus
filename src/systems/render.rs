@@ -19,40 +19,32 @@ pub fn text_render_system(
     }
 }
 
-/// カーソルレンダリングシステム
-pub fn cursor_render_system(
+/// カーソルレンダリングシステム（初期化時のみカーソルを作成）
+pub fn cursor_init_system(
     mut commands: Commands,
-    input_query: Query<(Entity, &InputIme, &Transform, &TextFont), With<TextInputFocus>>,
+    input_query: Query<(Entity, &InputIme, &Transform, &TextFont, &TextLayout, Option<&bevy::text::TextBounds>), (With<TextInputFocus>, Added<TextInputFocus>)>,
     font_metrics: Res<FontMetricsResource>,
-    _cursor_query: Query<
-        (&mut Transform, &mut Sprite),
-        (With<CursorBlink>, Without<TextInputFocus>),
-    >,
-    existing_cursors: Query<Entity, With<CursorBlink>>,
     blink_config: Res<CursorBlinkConfig>,
 ) {
-    // 既存のカーソルを削除
-    for cursor_entity in existing_cursors.iter() {
-        commands.entity(cursor_entity).despawn();
-    }
-
-    for (_entity, input_ime, text_transform, text_font) in input_query.iter() {
-        // カーソル位置を計算
-        let cursor_pos = calculate_cursor_position(input_ime, text_font, &font_metrics);
+    for (field_entity, input_ime, text_transform, text_font, text_layout, text_bounds) in input_query.iter() {
+        // カーソル位置を計算（テキスト配置を考慮）
+        let cursor_pos = calculate_cursor_position_with_layout_and_bounds(input_ime, text_font, text_layout, text_bounds, &font_metrics);
 
         // カーソルを作成
-        let _cursor = commands
+        let cursor_world_pos = Vec3::new(
+            text_transform.translation.x + cursor_pos.x,
+            text_transform.translation.y + cursor_pos.y,
+            text_transform.translation.z + 0.1, // テキストより少し前面に表示
+        );
+        
+        let cursor = commands
             .spawn((
                 Sprite {
-                    color: Color::WHITE,
-                    custom_size: Some(Vec2::new(2.0, text_font.font_size)),
+                    color: Color::srgb(1.0, 0.0, 0.0), // 赤色で見やすくする
+                    custom_size: Some(Vec2::new(3.0, text_font.font_size)), // 少し太くする
                     ..default()
                 },
-                Transform::from_translation(Vec3::new(
-                    text_transform.translation.x + cursor_pos.x,
-                    text_transform.translation.y + cursor_pos.y,
-                    cursor_pos.z,
-                )),
+                Transform::from_translation(cursor_world_pos),
                 GlobalTransform::default(),
                 Visibility::Visible,
                 InheritedVisibility::default(),
@@ -61,8 +53,45 @@ pub fn cursor_render_system(
                     timer: Timer::from_seconds(blink_config.interval, TimerMode::Repeating),
                     visible: true,
                 },
+                crate::components::CursorForField(field_entity), // フィールドとの関連付け
             ))
             .id();
+    }
+}
+
+/// カーソル位置更新システム（毎フレーム位置のみ更新）
+pub fn cursor_update_system(
+    mut cursor_query: Query<(&mut Transform, &crate::components::CursorForField), (With<CursorBlink>, Without<TextInputFocus>)>,
+    input_query: Query<(Entity, &InputIme, &Transform, &TextFont, &TextLayout, Option<&bevy::text::TextBounds>), With<TextInputFocus>>,
+    font_metrics: Res<FontMetricsResource>,
+) {
+    for (mut cursor_transform, cursor_for_field) in cursor_query.iter_mut() {
+        // 関連するテキストフィールドを検索
+        if let Ok((_entity, input_ime, text_transform, text_font, text_layout, text_bounds)) = input_query.get(cursor_for_field.0) {
+            // カーソル位置を計算
+            let cursor_pos = calculate_cursor_position_with_layout_and_bounds(input_ime, text_font, text_layout, text_bounds, &font_metrics);
+            
+            // カーソル位置を更新
+            cursor_transform.translation = Vec3::new(
+                text_transform.translation.x + cursor_pos.x,
+                text_transform.translation.y + cursor_pos.y,
+                text_transform.translation.z + 0.1,
+            );
+        }
+    }
+}
+
+/// カーソル削除システム（フォーカスが外れたフィールドのカーソルを削除）
+pub fn cursor_cleanup_system(
+    mut commands: Commands,
+    cursor_query: Query<(Entity, &crate::components::CursorForField), With<CursorBlink>>,
+    input_query: Query<Entity, With<TextInputFocus>>,
+) {
+    for (cursor_entity, cursor_for_field) in cursor_query.iter() {
+        // 関連するフィールドがフォーカスを失った場合、カーソルを削除
+        if input_query.get(cursor_for_field.0).is_err() {
+            commands.entity(cursor_entity).despawn();
+        }
     }
 }
 
@@ -153,10 +182,19 @@ fn calculate_cursor_position_with_layout_and_bounds(
     font_metrics: &FontMetricsResource,
 ) -> Vec3 {
     let text = input_ime.text();
-    let cursor_pos = input_ime.cursor_pos();
+    let mut cursor_pos = input_ime.cursor_pos();
+    
+    // preedit状態の場合、カーソル位置をpreeditテキストの後に調整
+    let display_text = if let Some(preedit_state) = input_ime.preedit_state() {
+        // preeditテキストが挿入された後のカーソル位置
+        cursor_pos += preedit_state.text.chars().count();
+        build_display_text(input_ime)
+    } else {
+        text.to_string()
+    };
 
-    // 空文字の場合の初期位置
-    if text.is_empty() {
+    // 空文字の場合の初期位置（preeditテキストも考慮）
+    if display_text.is_empty() {
         if let Some(bounds) = text_bounds {
             let bounds_width = bounds.width.unwrap_or(0.0);
             let x = match text_layout.justify {
@@ -172,7 +210,7 @@ fn calculate_cursor_position_with_layout_and_bounds(
         }
     }
 
-    let layout_info = TextLayoutInfo::calculate(text, text_font.font_size, font_metrics.metrics());
+    let layout_info = TextLayoutInfo::calculate(&display_text, text_font.font_size, font_metrics.metrics());
 
     // カーソルがある行と行内オフセットを取得
     let line_index = layout_info.char_pos_to_line(cursor_pos);
@@ -180,7 +218,7 @@ fn calculate_cursor_position_with_layout_and_bounds(
 
     // 行の開始位置を取得
     let line_start = layout_info.line_starts[line_index];
-    let line_text: String = text.chars().skip(line_start).take(line_offset).collect();
+    let line_text: String = display_text.chars().skip(line_start).take(line_offset).collect();
 
     // X座標を計算
     let text_width = font_metrics
@@ -191,9 +229,9 @@ fn calculate_cursor_position_with_layout_and_bounds(
     // 行全体のテキストを取得（中央揃えと右揃えで必要）
     let full_line_text: String = if line_index + 1 < layout_info.line_starts.len() {
         let line_end = layout_info.line_starts[line_index + 1] - 1; // 改行文字を除く
-        text.chars().skip(line_start).take(line_end - line_start).collect()
+        display_text.chars().skip(line_start).take(line_end - line_start).collect()
     } else {
-        text.chars().skip(line_start).collect()
+        display_text.chars().skip(line_start).collect()
     };
     let full_line_width = font_metrics.metrics().measure_text_width(&full_line_text, text_font.font_size);
 
@@ -343,8 +381,8 @@ pub fn preedit_underline_system(
                     ))
                     .id();
 
-                // 親エンティティの子として追加
-                commands.entity(entity).add_child(underline_entity);
+                // 独立したエンティティとして作成（親子関係を作らない）
+                // commands.entity(entity).add_child(underline_entity);
             }
         }
     }

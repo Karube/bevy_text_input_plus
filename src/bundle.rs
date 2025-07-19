@@ -41,8 +41,8 @@ pub struct InputImeBundle {
     /// Undo/Redoヒストリー
     pub history: History,
     
-    /// カーソル点滅設定
-    pub cursor_blink: CursorBlink,
+    // /// カーソル点滅設定
+    // pub cursor_blink: CursorBlink,
 }
 
 impl Default for InputImeBundle {
@@ -62,10 +62,10 @@ impl Default for InputImeBundle {
             inherited_visibility: InheritedVisibility::default(),
             view_visibility: ViewVisibility::default(),
             history: History::default(),
-            cursor_blink: CursorBlink {
-                timer: Timer::from_seconds(0.5, TimerMode::Repeating),
-                visible: true,
-            },
+            // cursor_blink: CursorBlink {
+            //     timer: Timer::from_seconds(0.5, TimerMode::Repeating),
+            //     visible: true,
+            // },
         }
     }
 }

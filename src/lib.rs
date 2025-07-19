@@ -50,7 +50,9 @@ impl Plugin for ImeTextInputPlusPlugin {
                 // レンダリングを後で実行
                 systems::render::text_render_system, // 再度有効化
                 systems::render::ime_position_system, // IME候補ウィンドウ位置更新
-                // systems::render::cursor_render_system,
+                systems::render::cursor_init_system,
+                systems::render::cursor_update_system,
+                systems::render::cursor_cleanup_system,
                 // systems::render::cursor_blink_system,
                 // systems::render::preedit_underline_system,
                 // 境界線管理システム

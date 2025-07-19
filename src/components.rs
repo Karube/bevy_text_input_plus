@@ -246,6 +246,10 @@ impl InputIme {
 #[derive(Component)]
 pub struct TextInputFocus;
 
+/// カーソルとテキストフィールドの関連付けコンポーネント
+#[derive(Component)]
+pub struct CursorForField(pub Entity);
+
 /// カーソルの点滅状態を管理するコンポーネント
 #[derive(Component)]
 pub struct CursorBlink {
