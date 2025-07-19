@@ -8,7 +8,6 @@ fn main() {
         .add_plugins(DefaultPlugins)
         .add_plugins(ImeTextInputPlusPlugin::default())
         .add_systems(Startup, setup)
-        .add_systems(Update, update_ime_state)
         .run();
 }
 
@@ -43,20 +42,4 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     ));
 }
 
-/// IME状態を管理するシステム
-fn update_ime_state(
-    focused_fields: Query<&InputIme, With<TextInputFocus>>,
-    mut window_query: Query<&mut Window>,
-) {
-    if let Ok(mut window) = window_query.single_mut() {
-        // フォーカスされたフィールドがある場合はIMEを有効にする
-        let has_focus = !focused_fields.is_empty();
-        window.ime_enabled = has_focus;
-        
-        // 簡単なIME位置設定（画面中央）
-        if has_focus {
-            window.ime_position = Vec2::new(400.0, 300.0);
-        }
-    }
-}
 

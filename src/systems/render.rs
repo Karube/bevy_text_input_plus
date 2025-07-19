@@ -5,15 +5,17 @@ use crate::CursorBlinkConfig;
 
 /// テキストレンダリングシステム
 pub fn text_render_system(
-    mut query: Query<(&InputIme, &mut Text2d, &TextFont), (With<TextInputFocus>, Changed<InputIme>)>,
+    mut query: Query<(&InputIme, &mut Text2d, &TextFont)>,
     _font_metrics: Res<FontMetricsResource>,
 ) {
     for (input_ime, mut text_2d, _text_font) in query.iter_mut() {
         // 表示テキストを構築
         let display_text = build_display_text(&input_ime);
         
-        // InputImeが変更された場合のみ更新
-        **text_2d = display_text;
+        // テキストが変更されている場合のみ更新
+        if **text_2d != display_text {
+            **text_2d = display_text;
+        }
     }
 }
 
@@ -136,6 +138,36 @@ fn calculate_cursor_position(
     let y = -(line_index as f32 * line_height);
     
     Vec3::new(x, y, 0.1) // Z座標は少し前面に配置
+}
+
+/// IME候補ウィンドウの位置更新システム
+pub fn ime_position_system(
+    input_query: Query<(&InputIme, &Transform, &TextFont), (With<TextInputFocus>, Changed<InputIme>)>,
+    font_metrics: Res<FontMetricsResource>,
+    mut windows: Query<&mut Window>,
+    cameras: Query<(&Camera, &GlobalTransform)>,
+) {
+    if let Ok(mut window) = windows.single_mut() {
+        if window.ime_enabled {
+            for (input_ime, text_transform, text_font) in input_query.iter() {
+                // カーソル位置を計算
+                let cursor_pos = calculate_cursor_position(input_ime, text_font, &font_metrics);
+                
+                // ワールド座標からスクリーン座標に変換
+                if let Ok((camera, camera_transform)) = cameras.single() {
+                    let world_cursor_pos = Vec3::new(
+                        text_transform.translation.x + cursor_pos.x,
+                        text_transform.translation.y + cursor_pos.y,
+                        0.0,
+                    );
+                    
+                    if let Ok(screen_pos) = camera.world_to_viewport(camera_transform, world_cursor_pos) {
+                        window.ime_position = screen_pos;
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// プリエディットテキストのアンダーライン表示システム

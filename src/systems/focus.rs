@@ -106,13 +106,25 @@ pub fn tab_focus_system(
                         // IMEを有効化
                         if let Ok(mut window) = windows.single_mut() {
                             window.ime_enabled = true;
-                            // カーソル位置は適切に設定する必要がある
-                            window.ime_position = Vec2::new(100.0, 100.0);
+                            // IME位置は ime_position_system で動的に更新される
                         }
                     }
                 }
                 _ => {}
             }
+        }
+    }
+}
+
+/// 初期フォーカス設定時のIME初期化システム
+pub fn initialize_ime_for_focused_fields(
+    focused_fields: Query<&InputIme, With<TextInputFocus>>,
+    mut windows: Query<&mut Window>,
+) {
+    if let Ok(mut window) = windows.single_mut() {
+        let has_focus = !focused_fields.is_empty();
+        if has_focus {
+            window.ime_enabled = true;
         }
     }
 }
