@@ -53,7 +53,8 @@ impl Plugin for ImeTextInputPlusPlugin {
                 systems::render::cursor_init_system,
                 systems::render::cursor_update_system,
                 systems::render::cursor_cleanup_system,
-                // systems::render::cursor_blink_system,
+                systems::render::cursor_blink_system,
+                systems::render::cursor_focus_reset_system,
                 // systems::render::preedit_underline_system,
                 // 境界線管理システム
                 systems::border::border_management_system,
@@ -62,10 +63,10 @@ impl Plugin for ImeTextInputPlusPlugin {
         );
         
         // 起動時のシステム
-        app.add_systems(
-            Startup,
-            systems::render::setup_cursor_blink_system,
-        );
+        // app.add_systems(
+        //     Startup,
+        //     systems::render::setup_cursor_blink_system,
+        // );
         
         // 初期化後のシステム（PostStartup で実行）
         app.add_systems(

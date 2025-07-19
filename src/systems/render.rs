@@ -50,7 +50,11 @@ pub fn cursor_init_system(
                 InheritedVisibility::default(),
                 ViewVisibility::default(),
                 CursorBlink {
-                    timer: Timer::from_seconds(blink_config.interval, TimerMode::Repeating),
+                    timer: {
+                        let mut timer = Timer::from_seconds(blink_config.interval, TimerMode::Repeating);
+                        timer.reset(); // タイマーを確実にリセット
+                        timer
+                    },
                     visible: true,
                 },
                 crate::components::CursorForField(field_entity), // フィールドとの関連付け
@@ -95,28 +99,49 @@ pub fn cursor_cleanup_system(
     }
 }
 
-/// カーソル点滅システム
+/// カーソル点滅システム（フォーカスされたフィールドのカーソルのみ点滅）
 pub fn cursor_blink_system(
-    mut cursor_query: Query<(&mut CursorBlink, &mut Visibility)>,
+    mut cursor_query: Query<(&mut CursorBlink, &mut Visibility, &crate::components::CursorForField)>,
+    input_query: Query<Entity, With<TextInputFocus>>,
     time: Res<Time>,
 ) {
-    for (mut cursor_blink, mut visibility) in cursor_query.iter_mut() {
-        cursor_blink.timer.tick(time.delta());
+    for (mut cursor_blink, mut visibility, cursor_for_field) in cursor_query.iter_mut() {
+        // 関連するフィールドがフォーカスされている場合のみ点滅
+        if input_query.get(cursor_for_field.0).is_ok() {
+            cursor_blink.timer.tick(time.delta());
 
-        if cursor_blink.timer.just_finished() {
-            cursor_blink.visible = !cursor_blink.visible;
-            *visibility = if cursor_blink.visible {
-                Visibility::Visible
-            } else {
-                Visibility::Hidden
-            };
+            if cursor_blink.timer.just_finished() {
+                cursor_blink.visible = !cursor_blink.visible;
+                *visibility = if cursor_blink.visible {
+                    Visibility::Visible
+                } else {
+                    Visibility::Hidden
+                };
+            }
+        } else {
+            // フォーカスされていない場合は常に非表示
+            *visibility = Visibility::Hidden;
+            cursor_blink.visible = false;
         }
     }
 }
 
-/// カーソル点滅の初期化システム
-pub fn setup_cursor_blink_system(_commands: Commands, _blink_config: Res<CursorBlinkConfig>) {
-    // 必要に応じて設定を適用
+/// フォーカス変更時にカーソルの表示をリセットするシステム
+pub fn cursor_focus_reset_system(
+    mut cursor_query: Query<(&mut CursorBlink, &mut Visibility, &crate::components::CursorForField), Changed<CursorBlink>>,
+    input_query: Query<Entity, Added<TextInputFocus>>,
+) {
+    // 新しくフォーカスされたフィールドがある場合
+    if let Ok(focused_entity) = input_query.get_single() {
+        for (mut cursor_blink, mut visibility, cursor_for_field) in cursor_query.iter_mut() {
+            if cursor_for_field.0 == focused_entity {
+                // フォーカスされたフィールドのカーソルを表示してタイマーをリセット
+                cursor_blink.visible = true;
+                cursor_blink.timer.reset();
+                *visibility = Visibility::Visible;
+            }
+        }
+    }
 }
 
 /// 表示用テキストを構築
