@@ -19,11 +19,14 @@ fn main() {
         .add_plugins(DefaultPlugins)
         .add_plugins(ImeTextInputPlusPlugin::default())
         .add_systems(Startup, setup)
-        .add_systems(Update, (
-            update_focus_indicator,
-            update_character_count,
-            update_cursor_position,
-        ))
+        .add_systems(
+            Update,
+            (
+                update_focus_indicator,
+                update_character_count,
+                update_cursor_position,
+            ),
+        )
         .run();
 }
 
@@ -193,8 +196,9 @@ fn update_focus_indicator(
             false
         };
 
-        **indicator = format!("フォーカス: {} (IME: {})", 
-            field_name, 
+        **indicator = format!(
+            "フォーカス: {} (IME: {})",
+            field_name,
             if ime_enabled { "有効" } else { "無効" }
         );
     }
@@ -224,11 +228,11 @@ fn update_cursor_position(
         if let Ok(input_ime) = focused_fields.get_single() {
             let cursor_pos = input_ime.cursor_pos();
             let text = input_ime.text();
-            
+
             // 行と列を計算
             let mut line = 0;
             let mut col = 0;
-            
+
             for (i, ch) in text.chars().enumerate() {
                 if i >= cursor_pos {
                     break;
@@ -240,7 +244,7 @@ fn update_cursor_position(
                     col += 1;
                 }
             }
-            
+
             **position = format!("カーソル位置: ({}, {})", line + 1, col + 1);
         } else {
             **position = "カーソル位置: -".to_string();

@@ -258,3 +258,84 @@ pub struct CursorBlink {
 /// プリエディットテキストのアンダーライン用コンポーネント
 #[derive(Component)]
 pub struct PreeditUnderline;
+
+/// テキストフィールドの境界線設定
+#[derive(Component, Debug, Clone)]
+pub struct TextFieldBorder {
+    /// 境界線を表示するかどうか
+    pub enabled: bool,
+    /// 境界線の幅
+    pub width: f32,
+    /// 境界線の高さ
+    pub height: f32,
+    /// フォーカス時の色
+    pub focused_color: Color,
+    /// 非フォーカス時の色
+    pub unfocused_color: Color,
+    /// 背景色（None = 透明）
+    pub background_color: Option<Color>,
+    /// 境界線の太さ
+    pub border_thickness: f32,
+}
+
+impl Default for TextFieldBorder {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            width: 404.0,
+            height: 54.0,
+            focused_color: Color::srgba(0.3, 0.7, 1.0, 0.8), // 青色
+            unfocused_color: Color::srgba(1.0, 1.0, 1.0, 0.5), // 白色
+            background_color: Some(Color::srgba(0.2, 0.2, 0.2, 0.8)), // 灰色背景
+            border_thickness: 2.0,
+        }
+    }
+}
+
+impl TextFieldBorder {
+    /// 境界線を無効にする
+    pub fn disabled() -> Self {
+        Self {
+            enabled: false,
+            ..default()
+        }
+    }
+    
+    /// カスタム色で境界線を作成
+    pub fn with_colors(focused: Color, unfocused: Color) -> Self {
+        Self {
+            focused_color: focused,
+            unfocused_color: unfocused,
+            ..default()
+        }
+    }
+    
+    /// カスタムサイズで境界線を作成
+    pub fn with_size(width: f32, height: f32) -> Self {
+        Self {
+            width,
+            height,
+            ..default()
+        }
+    }
+    
+    /// 背景色を設定
+    pub fn with_background(mut self, color: Option<Color>) -> Self {
+        self.background_color = color;
+        self
+    }
+    
+    /// 境界線の太さを設定
+    pub fn with_border_thickness(mut self, thickness: f32) -> Self {
+        self.border_thickness = thickness;
+        self
+    }
+}
+
+/// 境界線の背景メッシュを示すマーカーコンポーネント
+#[derive(Component)]
+pub struct BorderBackground(pub Entity);
+
+/// 境界線の枠メッシュを示すマーカーコンポーネント
+#[derive(Component)]
+pub struct BorderFrame(pub Entity);

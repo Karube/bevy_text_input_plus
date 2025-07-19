@@ -142,6 +142,15 @@ Systems are registered in the `Update` schedule with `.chain()` to guarantee ord
 - This is critical for proper handling of multi-byte characters (Japanese, Chinese, Korean)
 - Ensure your editor is configured to save files as UTF-8
 
+## Current Known Issues
+
+### High Priority: IME Candidate Window Positioning
+The IME candidate window positioning has been implemented but may need refinement:
+- Uses TextLayoutInfo to calculate cursor position
+- Accounts for text alignment (center vs left)
+- Updates `window.ime_position` dynamically
+- See `src/systems/render.rs` for implementation details
+
 ## Future Versions
 
 v0.2+ will add:
@@ -149,3 +158,19 @@ v0.2+ will add:
 - Mouse drag selection
 - Extended keyboard shortcuts
 - Cross-platform support (Windows, Linux, Web)
+
+## Development Guidelines
+
+### Using Context7 for Bevy Documentation
+Always use context7 to refer to the Bevy 0.16 documentation when you need to look up Bevy-specific APIs or patterns.
+
+### Code Style
+- Follow Rust idioms and conventions
+- Use `cargo fmt` before committing
+- Run `cargo clippy` to catch common issues
+- Ensure all files are saved in UTF-8 encoding
+
+### Testing Before Changes
+- Run `cargo test` to ensure existing tests pass
+- Run `cargo check` for quick compilation checks
+- Test examples with `cargo run --example basic_input` or `cargo run --example multiline_mac`

@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use crate::components::{InputIme, CursorBlink};
+use crate::components::{InputIme, CursorBlink, TextFieldBorder};
 use crate::undo_redo::History;
 
 /// IME対応テキスト入力フィールドのバンドル
@@ -133,6 +133,21 @@ impl InputImeBundle {
     pub fn with_text_alignment(mut self, alignment: JustifyText) -> Self {
         self.text_layout.justify = alignment;
         self
+    }
+    
+    /// 境界線を設定
+    pub fn with_border(self, border: TextFieldBorder) -> (Self, TextFieldBorder) {
+        (self, border)
+    }
+    
+    /// デフォルトの境界線を追加
+    pub fn with_default_border(self) -> (Self, TextFieldBorder) {
+        (self, TextFieldBorder::default())
+    }
+    
+    /// 境界線を無効にして追加
+    pub fn with_no_border(self) -> (Self, TextFieldBorder) {
+        (self, TextFieldBorder::disabled())
     }
 }
 

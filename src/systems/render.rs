@@ -14,6 +14,7 @@ pub fn text_render_system(
         
         // テキストが変更されている場合のみ更新
         if **text_2d != display_text {
+            println!("Updating text: '{}' -> '{}'", **text_2d, display_text);
             **text_2d = display_text;
         }
     }
@@ -162,7 +163,9 @@ pub fn ime_position_system(
                     );
                     
                     if let Ok(screen_pos) = camera.world_to_viewport(camera_transform, world_cursor_pos) {
-                        window.ime_position = screen_pos;
+                        // IME候補ウィンドウを文字の高さの1/3分下にオフセット
+                        let font_height_offset = text_font.font_size / 3.0;
+                        window.ime_position = Vec2::new(screen_pos.x, screen_pos.y + font_height_offset);
                     }
                 }
             }

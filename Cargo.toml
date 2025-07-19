@@ -16,3 +16,14 @@ cosmic-text = "0.12"
 
 [dev-dependencies]
 bevy = { version = "0.16", features = ["dynamic_linking"] }
+
+[[example]]
+name = "basic_input"
+path = "examples/basic_input.rs"
+doc-scrape-examples = true
+
+[package.metadata.example.basic_input]
+name = "Basic Input"
+description = "Demonstrates handling a basic text input"
+category = "Input"
+wasm = false

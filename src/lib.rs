@@ -36,8 +36,9 @@ impl Plugin for ImeTextInputPlusPlugin {
                 // フォーカス管理を最初に実行
                 systems::focus::focus_system,
                 systems::focus::tab_focus_system,
-                systems::focus::unfocus_system,
-                // 入力処理を先に実行
+                // フォーカス状態を確保
+                systems::focus::ensure_focus_state,
+                // 入力処理を後で実行
                 systems::input::keyboard_input_system,
                 systems::input::ime_event_system,
             ).chain().before(RenderSystems),
@@ -52,6 +53,9 @@ impl Plugin for ImeTextInputPlusPlugin {
                 // systems::render::cursor_render_system,
                 // systems::render::cursor_blink_system,
                 // systems::render::preedit_underline_system,
+                // 境界線管理システム
+                systems::border::border_management_system,
+                systems::border::border_color_update_system,
             ).in_set(RenderSystems),
         );
         
@@ -61,10 +65,10 @@ impl Plugin for ImeTextInputPlusPlugin {
             systems::render::setup_cursor_blink_system,
         );
         
-        // PostStartupでIME初期化
+        // 初期化後のシステム（PostStartup で実行）
         app.add_systems(
             PostStartup,
-            systems::focus::initialize_ime_for_focused_fields,
+            systems::focus::initialize_focus_state,
         );
         
         // カーソル点滅設定を保存

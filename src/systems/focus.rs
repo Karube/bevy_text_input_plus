@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use bevy::input::keyboard::{Key, KeyboardInput};
-use crate::components::{InputIme, TextInputFocus};
+use crate::components::{InputIme, TextInputFocus, TextFieldBorder};
 
 /// フォーカス管理システム（マウスクリックによるフォーカス切り替え）
 pub fn focus_system(
@@ -8,34 +8,64 @@ pub fn focus_system(
     mouse_input: Res<ButtonInput<MouseButton>>,
     mut windows: Query<&mut Window>,
     cameras: Query<(&Camera, &GlobalTransform)>,
-    mut input_fields: ParamSet<(
-        Query<(Entity, &mut InputIme, &Transform), Without<TextInputFocus>>,
-        Query<(Entity, &mut InputIme, &Transform), With<TextInputFocus>>,
-    )>,
+    mut all_input_fields: Query<(Entity, &mut InputIme, &Transform, Option<&TextInputFocus>, Option<&TextFieldBorder>)>,
 ) {
     // マウスクリックでフォーカス切り替え
     if mouse_input.just_pressed(MouseButton::Left) {
         if let Ok(mut window) = windows.single_mut() {
             if let Some(cursor_pos) = window.cursor_position() {
                 let mut new_focus: Option<Entity> = None;
+                let mut clicked_on_focused = false;
                 
                 // カメラ情報を取得
                 if let Ok((camera, camera_transform)) = cameras.single() {
                     // スクリーン座標をワールド座標に変換
                     if let Ok(world_pos) = camera.viewport_to_world_2d(camera_transform, cursor_pos) {
-                        // 既存のフォーカスを解除
-                        for (entity, mut input_ime, _) in input_fields.p1().iter_mut() {
-                            input_ime.set_focus(false);
-                            commands.entity(entity).remove::<TextInputFocus>();
+                        // クリックされたフィールドを探す
+                        for (entity, _, transform, focus_component, border_config) in all_input_fields.iter() {
+                            let in_bounds = is_point_in_text_bounds(world_pos, transform, border_config);
+                            
+                            if in_bounds {
+                                new_focus = Some(entity);
+                                // 既にフォーカスされているフィールドをクリックした場合
+                                if focus_component.is_some() {
+                                    clicked_on_focused = true;
+                                }
+                                break;
+                            }
                         }
                         
-                        // 新しいフォーカスを探す
-                        for (entity, mut input_ime, transform) in input_fields.p0().iter_mut() {
-                            if is_point_in_text_bounds(world_pos, transform) {
-                                input_ime.set_focus(true);
-                                commands.entity(entity).insert(TextInputFocus);
-                                new_focus = Some(entity);
-                                break;
+                        // フォーカス変更処理
+                        if !clicked_on_focused {
+                            // 全フィールドのフォーカスを解除
+                            for (entity, mut input_ime, _, focus_component, _) in all_input_fields.iter_mut() {
+                                input_ime.set_focus(false);
+                                if focus_component.is_some() {
+                                    commands.entity(entity).remove::<TextInputFocus>();
+                                }
+                            }
+                            
+                            // 新しいフォーカスを即座に設定
+                            if let Some(focus_entity) = new_focus {
+                                commands.entity(focus_entity).insert(TextInputFocus);
+                                
+                                // 内部状態も即座に更新
+                                for (entity, mut input_ime, _, _, _) in all_input_fields.iter_mut() {
+                                    if entity == focus_entity {
+                                        input_ime.set_focus(true);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        
+                        // どのフィールドもクリックされなかった場合、全てのフォーカスを解除
+                        if new_focus.is_none() {
+                            for (entity, mut input_ime, _, focus_component, _) in all_input_fields.iter_mut() {
+                                input_ime.set_focus(false);
+                                if focus_component.is_some() {
+                                    commands.entity(entity).remove::<TextInputFocus>();
+                                }
                             }
                         }
                         
@@ -116,31 +146,79 @@ pub fn tab_focus_system(
     }
 }
 
-/// 初期フォーカス設定時のIME初期化システム
-pub fn initialize_ime_for_focused_fields(
-    focused_fields: Query<&InputIme, With<TextInputFocus>>,
+/// 起動時にTextInputFocusコンポーネントを持つエンティティの内部フォーカス状態を初期化
+pub fn initialize_focus_state(
+    mut focused_fields: Query<&mut InputIme, With<TextInputFocus>>,
     mut windows: Query<&mut Window>,
 ) {
-    if let Ok(mut window) = windows.single_mut() {
-        let has_focus = !focused_fields.is_empty();
-        if has_focus {
+    let mut has_any_focus = false;
+    
+    for mut input_ime in focused_fields.iter_mut() {
+        input_ime.set_focus(true);
+        has_any_focus = true;
+    }
+    
+    // IMEを有効化
+    if has_any_focus {
+        if let Ok(mut window) = windows.single_mut() {
             window.ime_enabled = true;
         }
     }
 }
 
+/// フォーカス状態を確実に同期させるシステム（毎フレーム実行）
+pub fn ensure_focus_state(
+    mut focused_fields: Query<&mut InputIme, With<TextInputFocus>>,
+    mut unfocused_fields: Query<&mut InputIme, Without<TextInputFocus>>,
+    mut windows: Query<&mut Window>,
+) {
+    let mut has_any_focus = false;
+    
+    // TextInputFocusコンポーネントを持つエンティティは内部フォーカス状態をtrueに
+    for mut input_ime in focused_fields.iter_mut() {
+        if !input_ime.has_focus() {
+            input_ime.set_focus(true);
+        }
+        has_any_focus = true;
+    }
+    
+    // TextInputFocusコンポーネントを持たないエンティティは内部フォーカス状態をfalseに
+    for mut input_ime in unfocused_fields.iter_mut() {
+        if input_ime.has_focus() {
+            input_ime.set_focus(false);
+        }
+    }
+    
+    // IME状態を更新
+    if let Ok(mut window) = windows.single_mut() {
+        if has_any_focus && !window.ime_enabled {
+            window.ime_enabled = true;
+        } else if !has_any_focus && window.ime_enabled {
+            window.ime_enabled = false;
+        }
+    }
+}
+
 /// 点がテキストフィールドの境界内にあるかチェック
-fn is_point_in_text_bounds(point: Vec2, transform: &Transform) -> bool {
+fn is_point_in_text_bounds(point: Vec2, transform: &Transform, border_config: Option<&TextFieldBorder>) -> bool {
     // テキストの実際の境界を計算する
     let pos = transform.translation.truncate();
     
-    // フォントサイズに基づいて境界を計算
-    // 実際の実装では、テキストの幅と高さを正確に計算すべき
-    let estimated_width = 200.0; // 仮の幅
-    let estimated_height = 30.0; // 仮の高さ
+    // 境界線設定があればそのサイズを使用、なければデフォルトサイズ
+    let (width, height) = if let Some(border) = border_config {
+        if border.enabled {
+            (border.width + border.border_thickness, border.height + border.border_thickness)
+        } else {
+            // 境界線が無効な場合はテキストサイズを推定
+            (200.0, 30.0)
+        }
+    } else {
+        // 境界線設定がない場合はデフォルトサイズ
+        (404.0, 54.0)
+    };
     
-    let half_width = estimated_width / 2.0;
-    let half_height = estimated_height / 2.0;
+    let half_width = width / 2.0;
+    let half_height = height / 2.0;
     
     point.x >= pos.x - half_width
         && point.x <= pos.x + half_width
@@ -148,44 +226,3 @@ fn is_point_in_text_bounds(point: Vec2, transform: &Transform) -> bool {
         && point.y <= pos.y + half_height
 }
 
-/// フォーカス外クリック時の処理
-pub fn unfocus_system(
-    mut commands: Commands,
-    mouse_input: Res<ButtonInput<MouseButton>>,
-    mut windows: Query<&mut Window>,
-    cameras: Query<(&Camera, &GlobalTransform)>,
-    mut focused_fields: Query<(Entity, &mut InputIme, &Transform), With<TextInputFocus>>,
-) {
-    if mouse_input.just_pressed(MouseButton::Left) {
-        if let Ok(window) = windows.single() {
-            if let Some(cursor_pos) = window.cursor_position() {
-                if let Ok((camera, camera_transform)) = cameras.single() {
-                    if let Ok(world_pos) = camera.viewport_to_world_2d(camera_transform, cursor_pos) {
-                        // フォーカスされているフィールドがクリックされたかチェック
-                        let mut clicked_focused_field = false;
-                        
-                        for (_, _, transform) in focused_fields.iter() {
-                            if is_point_in_text_bounds(world_pos, transform) {
-                                clicked_focused_field = true;
-                                break;
-                            }
-                        }
-                        
-                        // フォーカスされているフィールド以外をクリックした場合、フォーカスを解除
-                        if !clicked_focused_field {
-                            for (entity, mut input_ime, _) in focused_fields.iter_mut() {
-                                input_ime.set_focus(false);
-                                commands.entity(entity).remove::<TextInputFocus>();
-                            }
-                            
-                            // IMEを無効化
-                            if let Ok(mut window) = windows.single_mut() {
-                                window.ime_enabled = false;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

@@ -11,7 +11,10 @@ fn main() {
         .run();
 }
 
-fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+fn setup(
+    mut commands: Commands, 
+    asset_server: Res<AssetServer>,
+) {
     // カメラの設定
     commands.spawn(Camera2d);
 
@@ -30,16 +33,19 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
         Transform::from_xyz(0.0, 100.0, 0.0),
     ));
 
-    // メインのテキスト入力フィールド
+    // メインのテキスト入力フィールド（デフォルトの境界線付き）
+    let (bundle, border) = InputImeBundle::single_line("")
+        .with_font(font.clone())
+        .with_font_size(32.0)
+        .with_color(Color::WHITE)
+        .with_position(Vec3::new(0.0, 0.0, 0.0))
+        .with_max_chars(100)
+        .with_default_border();
+        
     commands.spawn((
-        InputImeBundle::single_line("")
-            .with_font(font.clone())
-            .with_font_size(32.0)
-            .with_color(Color::WHITE)
-            .with_position(Vec3::new(0.0, 0.0, 0.0))
-            .with_max_chars(100),
+        bundle,
+        border,
         TextInputFocus, // 初期フォーカス
     ));
 }
-
 
