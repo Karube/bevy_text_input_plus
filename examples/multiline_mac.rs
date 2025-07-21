@@ -1,4 +1,5 @@
 //! 複数行テキスト入力フィールドの例（macOS IME対応）
+//! 新しいRequired Components APIを使用したサンプル
 //!
 //! この例では、複数行のテキスト入力フィールドを表示し、
 //! 日本語などのIME入力、改行処理、Undo/Redo機能を実演します。
@@ -12,7 +13,9 @@
 //! - 矢印キー、Home/End キーでカーソル移動
 
 use bevy::prelude::*;
-use bevy_text_input_plus::prelude::*;
+use bevy_text_input_plus::{
+    ImeTextInputPlusPlugin, InputIme, InputImeSettings, InputImeState, TextInputFocus,
+};
 
 fn main() {
     App::new()
@@ -35,7 +38,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.spawn(Camera2d);
 
     // フォントの読み込み（日本語対応フォント）
-    let font = asset_server.load("fonts/NotoSansJP-Regular.ttf");
+    let font = asset_server.load("NotoSansJP-Regular.otf");
 
     // タイトル
     commands.spawn((
@@ -50,36 +53,58 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     ));
 
     // メインの複数行テキスト入力フィールド
+    let (main_ime, main_settings) = InputIme::multiline();
+    let text_font_20 = TextFont {
+        font: font.clone(),
+        font_size: 20.0,
+        ..default()
+    };
     commands.spawn((
-        InputImeBundle::multiline("ここに日本語や英語を入力してください。\nEnterキーで改行できます。\nIME入力もサポートしています。")
-            .with_font(font.clone())
-            .with_font_size(20.0)
-            .with_color(Color::WHITE)
-            .with_position(Vec3::new(0.0, 150.0, 0.0))
-            .with_max_chars(1000)
-            .with_text_alignment(Justify::Left),
+        main_ime,
+        main_settings.with_max_chars(1000),
+        InputImeState::with_text("ここに日本語や英語を入力してください。\nEnterキーで改行できます。\nIME入力もサポートしています。"),
+        text_font_20, // TextFontを明示的に追加
+        TextColor(Color::WHITE),
+        TextLayout {
+            justify: JustifyText::Left,
+            ..default()
+        },
+        Transform::from_xyz(0.0, 150.0, 0.0),
         MainTextArea,
     ));
 
     // 小さな複数行フィールド
+    let (small_ime, small_settings) = InputIme::multiline();
+    let text_font_16 = TextFont {
+        font: font.clone(),
+        font_size: 16.0,
+        ..default()
+    };
     commands.spawn((
-        InputImeBundle::multiline("短いメモ")
-            .with_font(font.clone())
-            .with_font_size(16.0)
-            .with_color(Color::srgb(0.8, 0.8, 1.0))
-            .with_position(Vec3::new(-200.0, 50.0, 0.0))
-            .with_max_chars(200),
+        small_ime,
+        small_settings.with_max_chars(200),
+        InputImeState::with_text("短いメモ"),
+        text_font_16, // TextFontを明示的に追加
+        TextColor(Color::srgb(0.8, 0.8, 1.0)),
+        Transform::from_xyz(-200.0, 50.0, 0.0),
         SmallTextArea,
     ));
 
     // 単一行フィールド（比較用）
+    let (single_ime, single_state, single_layout) = InputIme::with_text("単一行フィールド");
+    let text_font_18 = TextFont {
+        font: font.clone(),
+        font_size: 18.0,
+        ..default()
+    };
     commands.spawn((
-        InputImeBundle::single_line("単一行フィールド")
-            .with_font(font.clone())
-            .with_font_size(18.0)
-            .with_color(Color::srgb(0.8, 1.0, 0.8))
-            .with_position(Vec3::new(200.0, 50.0, 0.0))
-            .with_max_chars(50),
+        single_ime,
+        single_state,
+        single_layout,
+        InputImeSettings::default().with_max_chars(50),
+        text_font_18, // TextFontを明示的に追加
+        TextColor(Color::srgb(0.8, 1.0, 0.8)),
+        Transform::from_xyz(200.0, 50.0, 0.0),
         SingleLineField,
     ));
 
@@ -103,7 +128,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             font_size: 16.0,
             ..default()
         },
-        TextColor(Color::YELLOW),
+        TextColor(Color::srgb(1.0, 1.0, 0.0)),
         Transform::from_xyz(-300.0, -150.0, 0.0),
         FocusIndicator,
     ));
@@ -115,7 +140,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             font_size: 16.0,
             ..default()
         },
-        TextColor(Color::CYAN),
+        TextColor(Color::srgb(0.0, 1.0, 1.0)),
         Transform::from_xyz(-300.0, -180.0, 0.0),
         CharacterCount,
     ));
@@ -127,7 +152,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             font_size: 16.0,
             ..default()
         },
-        TextColor(Color::LIME_GREEN),
+        TextColor(Color::srgb(0.0, 1.0, 0.0)),
         Transform::from_xyz(-300.0, -210.0, 0.0),
         CursorPosition,
     ));
@@ -140,7 +165,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
             font_size: 16.0,
             ..default()
         },
-        TextColor(Color::ORANGE),
+        TextColor(Color::srgb(1.0, 0.5, 0.0)),
         Transform::from_xyz(-300.0, -240.0, 0.0),
         ImeStatus,
     ));
@@ -171,26 +196,26 @@ struct ImeStatus;
 
 /// フォーカス状態インジケータの更新システム
 fn update_focus_indicator(
-    focused_fields: Query<&InputIme, With<TextInputFocus>>,
+    _focused_fields: Query<&InputIme, With<TextInputFocus>>,
     main_area: Query<&InputIme, (With<MainTextArea>, With<TextInputFocus>)>,
     small_area: Query<&InputIme, (With<SmallTextArea>, With<TextInputFocus>)>,
     single_line: Query<&InputIme, (With<SingleLineField>, With<TextInputFocus>)>,
     mut indicator_query: Query<&mut Text2d, With<FocusIndicator>>,
     windows: Query<&Window>,
 ) {
-    if let Ok(mut indicator) = indicator_query.get_single_mut() {
-        let field_name = if main_area.get_single().is_ok() {
+    if let Ok(mut indicator) = indicator_query.single_mut() {
+        let field_name = if main_area.single().is_ok() {
             "メインテキストエリア"
-        } else if small_area.get_single().is_ok() {
+        } else if small_area.single().is_ok() {
             "小さなテキストエリア"
-        } else if single_line.get_single().is_ok() {
+        } else if single_line.single().is_ok() {
             "単一行フィールド"
         } else {
             "なし"
         };
 
         // IME状態も表示
-        let ime_enabled = if let Ok(window) = windows.get_single() {
+        let ime_enabled = if let Ok(window) = windows.single() {
             window.ime_enabled
         } else {
             false
@@ -206,12 +231,12 @@ fn update_focus_indicator(
 
 /// 文字数カウンタの更新システム
 fn update_character_count(
-    focused_fields: Query<&InputIme, With<TextInputFocus>>,
+    focused_fields: Query<&InputImeState, With<TextInputFocus>>,
     mut count_query: Query<&mut Text2d, With<CharacterCount>>,
 ) {
-    if let Ok(mut count) = count_query.get_single_mut() {
-        if let Ok(input_ime) = focused_fields.get_single() {
-            let current_chars = input_ime.text().chars().count();
+    if let Ok(mut count) = count_query.single_mut() {
+        if let Ok(input_state) = focused_fields.single() {
+            let current_chars = input_state.text().chars().count();
             **count = format!("文字数: {}", current_chars);
         } else {
             **count = "文字数: -".to_string();
@@ -221,13 +246,13 @@ fn update_character_count(
 
 /// カーソル位置の更新システム
 fn update_cursor_position(
-    focused_fields: Query<&InputIme, With<TextInputFocus>>,
+    focused_fields: Query<&InputImeState, With<TextInputFocus>>,
     mut position_query: Query<&mut Text2d, With<CursorPosition>>,
 ) {
-    if let Ok(mut position) = position_query.get_single_mut() {
-        if let Ok(input_ime) = focused_fields.get_single() {
-            let cursor_pos = input_ime.cursor_pos();
-            let text = input_ime.text();
+    if let Ok(mut position) = position_query.single_mut() {
+        if let Ok(input_state) = focused_fields.single() {
+            let cursor_pos = input_state.cursor_pos();
+            let text = input_state.text();
 
             // 行と列を計算
             let mut line = 0;
