@@ -88,14 +88,20 @@ commands.spawn((
 
 ```rust
 commands.spawn((
-    InputIme::with_font(font_handle.clone())
-        .with_color(Color::srgb(0.2, 0.8, 0.2)),
+    InputIme::new(),
+    TextFont {
+        font: font_handle.clone(),
+        font_size: 24.0,
+        ..default()
+    },
+    TextColor(Color::srgb(0.2, 0.8, 0.2)),
     Transform::from_translation(Vec3::new(0.0, 0.0, 1.0)),
     TextFieldBorder {
-        focus_color: Color::srgb(0.0, 0.8, 1.0),
-        unfocus_color: Color::srgb(0.5, 0.5, 0.5),
-        background_color: Color::srgba(1.0, 1.0, 1.0, 0.1),
-        thickness: 2.0,
+        focused_color: Color::srgb(0.0, 0.8, 1.0),
+        unfocused_color: Color::srgb(0.5, 0.5, 0.5),
+        background_color: Some(Color::srgba(1.0, 1.0, 1.0, 0.1)),
+        border_thickness: 2.0,
+        ..default()
     },
 ));
 ```
@@ -109,7 +115,7 @@ commands.spawn((
         multiline: true,
         readonly: false,
         max_chars: Some(100),
-        text_alignment: TextAlignment::Center,
+        ..default()
     },
     Transform::from_translation(Vec3::new(0.0, 0.0, 1.0)),
 ));
@@ -121,15 +127,18 @@ commands.spawn((
 
 - `multiline`: Enable multi-line text input
 - `readonly`: Make the field read-only
-- `max_chars`: Set maximum character limit
-- `text_alignment`: Text alignment (Left, Center, Right)
+- `max_chars`: Set maximum character limit (Option<usize>)
+- `mask_character`: Character to use for password masking (Option<char>)
 
 ### TextFieldBorder
 
-- `focus_color`: Border color when focused
-- `unfocus_color`: Border color when not focused
-- `background_color`: Background fill color
-- `thickness`: Border line thickness
+- `enabled`: Whether to show the border
+- `width`: Border width in pixels
+- `height`: Border height in pixels
+- `focused_color`: Border color when focused
+- `unfocused_color`: Border color when not focused
+- `background_color`: Background fill color (Option<Color>)
+- `border_thickness`: Border line thickness
 
 ### Visual Customization
 
@@ -143,8 +152,8 @@ commands.spawn((
 ```rust
 fn read_text_system(query: Query<&InputImeState>) {
     for state in query.iter() {
-        println!("Current text: {}", state.text);
-        println!("Cursor position: {}", state.cursor_pos);
+        println!("Current text: {}", state.text());
+        println!("Cursor position: {}", state.cursor_pos());
     }
 }
 ```
