@@ -10,7 +10,7 @@ use bevy::{
 /// キーボード入力処理システム
 /// Required Componentsにより、InputImeは自動的に必要なコンポーネントを含む
 pub fn keyboard_input_system(
-    mut events: EventReader<KeyboardInput>,
+    mut events: MessageReader<KeyboardInput>,
     mut query: Query<(&InputIme, &mut InputImeState, &InputImeSettings), With<TextInputFocus>>,
 ) {
     for event in events.read() {
@@ -84,7 +84,7 @@ pub fn keyboard_input_system(
 /// IMEイベント処理システム
 /// Required Componentsにより、InputImeは自動的に必要なコンポーネントを含む
 pub fn ime_event_system(
-    mut events: EventReader<Ime>,
+    mut events: MessageReader<Ime>,
     mut query: Query<(&InputIme, &mut InputImeState, &InputImeSettings), With<TextInputFocus>>,
 ) {
     for event in events.read() {

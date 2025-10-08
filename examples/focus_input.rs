@@ -58,7 +58,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.spawn((
         ime2,
         TextLayout {
-            justify: JustifyText::Center,
+            justify: Justify::Center,
             ..default()
         },
         TextFont {
@@ -87,7 +87,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.spawn((
         ime3,
         TextLayout {
-            justify: JustifyText::Right,
+            justify: Justify::Right,
             ..default()
         },
         bevy::text::TextBounds::new(600.0, 50.0), // 横幅250px、縦幅30pxに設定

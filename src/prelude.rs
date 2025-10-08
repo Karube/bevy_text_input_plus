@@ -30,7 +30,7 @@ pub use crate::CursorBlinkConfig;
 
 // Re-export commonly used Bevy types for convenience
 pub use bevy::prelude::{
-    Bundle, Color, Commands, Component, Entity, EventReader, EventWriter, JustifyText, Query, Res,
+    Bundle, Color, Commands, Component, Entity, Justify, MessageReader, MessageWriter, Query, Res,
     ResMut, Resource, Timer, TimerMode, Transform, Vec2, Vec3, With, Without,
 };
 
@@ -40,5 +40,6 @@ pub use bevy::input::{
     mouse::MouseButton,
     ButtonInput,
 };
-pub use bevy::text::{Text2d, TextColor, TextFont, TextLayout};
+pub use bevy::sprite::Text2d;
+pub use bevy::text::{TextColor, TextFont, TextLayout};
 pub use bevy::window::{Ime, Window};

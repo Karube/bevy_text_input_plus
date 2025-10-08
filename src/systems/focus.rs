@@ -105,7 +105,7 @@ pub fn focus_system(
 /// Required Componentsにより、InputImeは自動的に必要なコンポーネントを含む
 pub fn tab_focus_system(
     mut commands: Commands,
-    mut keyboard_input: EventReader<KeyboardInput>,
+    mut keyboard_input: MessageReader<KeyboardInput>,
     mut input_fields: ParamSet<(
         Query<(Entity, &InputIme, &mut InputImeFocus), Without<TextInputFocus>>,
         Query<(Entity, &InputIme, &mut InputImeFocus), With<TextInputFocus>>,

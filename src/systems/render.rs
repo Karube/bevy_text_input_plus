@@ -266,13 +266,13 @@ fn calculate_cursor_position_with_layout_and_bounds(
         if let Some(bounds) = text_bounds {
             let bounds_width = bounds.width.unwrap_or(0.0);
             let x = match text_layout.justify {
-                JustifyText::Left => {
+                Justify::Left => {
                     // 左揃え: Anchor::Centerなので境界の左端から中央へのオフセットを引く
                     -bounds_width / 2.0
                 }
-                JustifyText::Center => 0.0, // 中央（Anchor::Centerと一致）
-                JustifyText::Right => bounds_width / 2.0, // 右端（Anchor::Centerからの右端オフセット）
-                JustifyText::Justified => -bounds_width / 2.0, // 左端
+                Justify::Center => 0.0, // 中央（Anchor::Centerと一致）
+                Justify::Right => bounds_width / 2.0, // 右端（Anchor::Centerからの右端オフセット）
+                Justify::Justified => -bounds_width / 2.0, // 左端
             };
 
             // Y座標: 空テキストの場合、TextBoundsの上端に合わせる（Anchor::Centerを考慮）
@@ -332,19 +332,19 @@ fn calculate_cursor_position_with_layout_and_bounds(
     let x = if let Some(bounds) = text_bounds {
         let bounds_width = bounds.width.unwrap_or(0.0);
         let calculated_x = match text_layout.justify {
-            JustifyText::Left => {
+            Justify::Left => {
                 // 左揃え: Anchor::Centerなので、境界の左端から中央へのオフセットを引く
                 -bounds_width / 2.0 + text_width
             }
-            JustifyText::Center => {
+            Justify::Center => {
                 // 中央揃え（TextBounds内）: 中央から行の中央位置を計算
                 -full_line_width / 2.0 + text_width
             }
-            JustifyText::Right => {
+            Justify::Right => {
                 // 右揃え: 境界の右端から中央へのオフセット、そこから行全体の幅を引いてテキスト幅分右に移動
                 bounds_width / 2.0 - full_line_width + text_width
             }
-            JustifyText::Justified => {
+            Justify::Justified => {
                 // Justified: 左揃えと同様（ワード間隔は自動調整される）
                 -bounds_width / 2.0 + text_width
             }
@@ -355,16 +355,16 @@ fn calculate_cursor_position_with_layout_and_bounds(
         // 注意: この分岐は新しい実装では使用されなくなる予定
         // レガシーな動作では、TextBoundsなしで予測不可能な結果になる可能性がある
         let calculated_x = match text_layout.justify {
-            JustifyText::Left => text_width,
-            JustifyText::Center => {
+            Justify::Left => text_width,
+            Justify::Center => {
                 // 注意: この動作はBevyの内部レンダリングと一致しない可能性がある
                 -full_line_width / 2.0 + text_width
             }
-            JustifyText::Right => {
+            Justify::Right => {
                 // 注意: この動作はBevyの内部レンダリングと一致しない可能性がある
                 -full_line_width + text_width
             }
-            JustifyText::Justified => text_width,
+            Justify::Justified => text_width,
         };
         calculated_x
     };

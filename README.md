@@ -21,7 +21,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-bevy = "0.16"
+bevy = "0.17"
 bevy_text_input_plus = "0.1"
 ```
 
