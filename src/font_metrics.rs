@@ -5,13 +5,13 @@ use cosmic_text::FontSystem;
 pub trait FontMetrics {
     /// 文字列の幅を測定（ピクセル単位）
     fn measure_text_width(&self, text: &str, font_size: f32) -> f32;
-    
+
     /// 指定位置まで文字列の幅を測定（ピクセル単位）
     fn measure_text_width_to_pos(&self, text: &str, char_pos: usize, font_size: f32) -> f32;
-    
+
     /// 行の高さを取得（ピクセル単位）
     fn line_height(&self, font_size: f32) -> f32;
-    
+
     /// X座標から文字位置を取得
     fn x_to_char_pos(&self, text: &str, x: f32, font_size: f32) -> usize;
 }
@@ -81,7 +81,7 @@ impl FontMetrics for CosmicFontMetrics {
         for (i, _) in text.chars().enumerate() {
             let width = self.measure_text_width_to_pos(text, i + 1, font_size);
             let diff = (width - x).abs();
-            
+
             if diff < best_diff {
                 best_diff = diff;
                 best_pos = i + 1;
@@ -145,9 +145,10 @@ impl TextLayoutInfo {
                 // 現在の行の幅を計算
                 let width = metrics.measure_text_width(&current_line, font_size);
                 line_widths.push(width);
-                
-                // 次の行の開始位置
+
+                // 改行文字の位置を進める
                 char_pos += 1;
+                // 次の行の開始位置を記録
                 line_starts.push(char_pos);
                 current_line.clear();
             } else {
@@ -157,10 +158,8 @@ impl TextLayoutInfo {
         }
 
         // 最後の行を処理
-        if !current_line.is_empty() || text.ends_with('\n') {
-            let width = metrics.measure_text_width(&current_line, font_size);
-            line_widths.push(width);
-        }
+        let width = metrics.measure_text_width(&current_line, font_size);
+        line_widths.push(width);
 
         let max_width = line_widths.iter().cloned().fold(0.0, f32::max);
         let line_count = line_widths.len();

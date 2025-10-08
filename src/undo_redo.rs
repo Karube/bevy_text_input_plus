@@ -1,5 +1,5 @@
-use std::collections::VecDeque;
 use bevy::prelude::Component;
+use std::collections::VecDeque;
 
 /// テキスト編集操作の種類
 #[derive(Debug, Clone, PartialEq)]
@@ -41,7 +41,11 @@ impl Operation {
                 pos: *pos,
                 text: text.clone(),
             },
-            Operation::Replace { pos, old_text, new_text } => Operation::Replace {
+            Operation::Replace {
+                pos,
+                old_text,
+                new_text,
+            } => Operation::Replace {
                 pos: *pos,
                 old_text: new_text.clone(),
                 new_text: old_text.clone(),
@@ -179,8 +183,14 @@ impl OperationMerger {
             match (last_op, &new_op) {
                 // 連続する挿入操作
                 (
-                    Operation::Insert { pos: last_pos, text: last_text },
-                    Operation::Insert { pos: new_pos, text: new_text },
+                    Operation::Insert {
+                        pos: last_pos,
+                        text: last_text,
+                    },
+                    Operation::Insert {
+                        pos: new_pos,
+                        text: new_text,
+                    },
                 ) if *new_pos == last_pos + last_text.chars().count() => {
                     let merged = Operation::Insert {
                         pos: *last_pos,
@@ -191,8 +201,14 @@ impl OperationMerger {
                 }
                 // 連続する削除操作（バックスペース）
                 (
-                    Operation::Delete { pos: last_pos, text: last_text },
-                    Operation::Delete { pos: new_pos, text: new_text },
+                    Operation::Delete {
+                        pos: last_pos,
+                        text: last_text,
+                    },
+                    Operation::Delete {
+                        pos: new_pos,
+                        text: new_text,
+                    },
                 ) if *new_pos + new_text.chars().count() == *last_pos => {
                     let merged = Operation::Delete {
                         pos: *new_pos,

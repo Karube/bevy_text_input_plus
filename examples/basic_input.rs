@@ -43,14 +43,15 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
         Transform::from_xyz(0.0, 70.0, 0.0),
     ));
 
-    // 最もシンプルなテキスト入力フィールド（日本語フォント付き、フォーカス有り、左揃え）
-    // Required Componentsが自動的に追加される
+    // 最もシンプルなテキスト入力フィールド（日本語フォント付き、フォーカス有り）
+    // TextBoundsは自動的に400px幅で設定される
     commands.spawn((
         InputIme::focused(),
         TextFont {
-            font: japanese_font,
+            font: japanese_font.clone(),
             font_size: 24.0,
             ..default()
         },
+        Transform::from_xyz(0.0, 0.0, 0.0),
     ));
 }

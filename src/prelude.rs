@@ -12,13 +12,11 @@
 // Core plugin
 pub use crate::ImeTextInputPlusPlugin;
 
-// Bundles
-pub use crate::bundle::{InputImeBundle, CursorBundle};
-
 // Components
 pub use crate::components::{
-    InputIme, ImePreEditState, TextInputFocus, CursorBlink, PreeditUnderline,
-    TextFieldBorder, BorderBackground, BorderFrame
+    BorderBackground, BorderFrame, CursorBlink, CursorColor, CursorForField, ImePreEditState,
+    InputIme, InputImeFocus, InputImeSettings, InputImeState, PreeditUnderline, TextFieldBorder,
+    TextInputFocus,
 };
 
 // Font metrics
@@ -32,15 +30,15 @@ pub use crate::CursorBlinkConfig;
 
 // Re-export commonly used Bevy types for convenience
 pub use bevy::prelude::{
-    Color, Vec2, Vec3, Transform, Timer, TimerMode, JustifyText,
-    Entity, Commands, Query, Res, ResMut, EventReader, EventWriter,
-    Component, Bundle, Resource, With, Without,
+    Bundle, Color, Commands, Component, Entity, EventReader, EventWriter, JustifyText, Query, Res,
+    ResMut, Resource, Timer, TimerMode, Transform, Vec2, Vec3, With, Without,
 };
 
 // Re-export Bevy text and input types
-pub use bevy::text::{Text2d, TextFont, TextLayout, TextColor};
 pub use bevy::input::{
     keyboard::{Key, KeyCode, KeyboardInput},
-    ButtonInput, mouse::MouseButton,
+    mouse::MouseButton,
+    ButtonInput,
 };
-pub use bevy::window::{Window, Ime};
+pub use bevy::text::{Text2d, TextColor, TextFont, TextLayout};
+pub use bevy::window::{Ime, Window};

@@ -33,6 +33,7 @@ pub fn cursor_init_system(
             &TextFont,
             &TextLayout,
             &bevy::text::TextBounds,
+            &bevy::sprite::Anchor,
             Option<&TextColor>,
             Option<&crate::components::CursorColor>,
         ),
@@ -40,7 +41,6 @@ pub fn cursor_init_system(
     >,
     font_metrics: Res<FontMetricsResource>,
     blink_config: Res<CursorBlinkConfig>,
-    debug_counter: Res<crate::DebugFrameCounter>,
 ) {
     for (
         field_entity,
@@ -49,28 +49,11 @@ pub fn cursor_init_system(
         text_font,
         text_layout,
         text_bounds,
+        _anchor,
         text_color,
         cursor_color,
     ) in input_query.iter()
     {
-        // デバッグ情報を出力（フレーム数付き）
-        info!(
-            "cursor_init_system [Frame {}]: Entity={:?}, TextFont(size={}, font={:?}), TextLayout(justify={:?}), TextBounds={:?}, Transform={:?}",
-            debug_counter.count,
-            field_entity,
-            text_font.font_size,
-            text_font.font,
-            text_layout.justify,
-            text_bounds,
-            text_transform.translation
-        );
-        info!(
-            "cursor_init_system [Frame {}]: InputImeState(text='{}', cursor_pos={})",
-            debug_counter.count,
-            state.text(),
-            state.cursor_pos()
-        );
-
         // カーソル位置を計算（テキスト配置を考慮）
         let cursor_pos = calculate_cursor_position_with_layout_and_bounds(
             state,
@@ -80,21 +63,11 @@ pub fn cursor_init_system(
             &font_metrics,
         );
 
-        info!(
-            "cursor_init_system [Frame {}]: Calculated cursor position: {:?}",
-            debug_counter.count, cursor_pos
-        );
-
         // カーソルを作成
         let cursor_world_pos = Vec3::new(
             text_transform.translation.x + cursor_pos.x,
             text_transform.translation.y + cursor_pos.y,
             text_transform.translation.z + 0.1, // テキストより少し前面に表示
-        );
-
-        info!(
-            "cursor_init_system [Frame {}]: Final cursor world position: {:?}",
-            debug_counter.count, cursor_world_pos
         );
 
         // カーソル色を決定（カスタム色 > テキスト色 > デフォルトの白色）
@@ -148,14 +121,15 @@ pub fn cursor_update_system(
             &TextFont,
             &TextLayout,
             &bevy::text::TextBounds,
+            &bevy::sprite::Anchor,
         ),
-        With<TextInputFocus>,
+        (With<TextInputFocus>, Changed<InputImeState>),
     >,
     font_metrics: Res<FontMetricsResource>,
 ) {
     for (mut cursor_transform, cursor_for_field) in cursor_query.iter_mut() {
         // 関連するテキストフィールドを検索
-        if let Ok((_entity, state, text_transform, text_font, text_layout, text_bounds)) =
+        if let Ok((_entity, state, text_transform, text_font, text_layout, text_bounds, _anchor)) =
             input_query.get(cursor_for_field.0)
         {
             // カーソル位置を計算
@@ -278,15 +252,6 @@ fn calculate_cursor_position_with_layout_and_bounds(
     let text = state.text();
     let mut cursor_pos = state.cursor_pos();
 
-    info!(
-        "calculate_cursor_position: Initial text='{}', cursor_pos={}",
-        text, cursor_pos
-    );
-    info!(
-        "calculate_cursor_position: TextFont(size={}), TextLayout(justify={:?}), TextBounds={:?}",
-        text_font.font_size, text_layout.justify, text_bounds
-    );
-
     // preedit状態の場合、カーソル位置をpreeditテキストの後に調整
     let display_text = if let Some(preedit_state) = state.preedit_state() {
         // preeditテキストが挿入された後のカーソル位置
@@ -296,29 +261,29 @@ fn calculate_cursor_position_with_layout_and_bounds(
         text.to_string()
     };
 
-    info!(
-        "calculate_cursor_position: Display text='{}', adjusted cursor_pos={}",
-        display_text, cursor_pos
-    );
-
-    // 空文字の場合の初期位置（preeditテキストも考慮）（Anchor::TopLeftを前提）
+    // 空文字の場合の初期位置（preeditテキストも考慮）（Anchor::Centerを前提）
     if display_text.is_empty() {
         if let Some(bounds) = text_bounds {
             let bounds_width = bounds.width.unwrap_or(0.0);
             let x = match text_layout.justify {
                 JustifyText::Left => {
-                    // 左揃え: Anchor::TopLeftなので左端(0.0)
-                    0.0
+                    // 左揃え: Anchor::Centerなので境界の左端から中央へのオフセットを引く
+                    -bounds_width / 2.0
                 }
-                JustifyText::Center => bounds_width / 2.0, // 中央
-                JustifyText::Right => bounds_width,        // 右端
-                JustifyText::Justified => 0.0,             // 左端
+                JustifyText::Center => 0.0, // 中央（Anchor::Centerと一致）
+                JustifyText::Right => bounds_width / 2.0, // 右端（Anchor::Centerからの右端オフセット）
+                JustifyText::Justified => -bounds_width / 2.0, // 左端
             };
-            info!("calculate_cursor_position: Empty text with bounds, justify={:?}, bounds_width={}, returning position: ({}, 0, 0.1) (Anchor::TopLeft)", text_layout.justify, bounds_width, x);
-            return Vec3::new(x, 0.0, 0.1);
+
+            // Y座標: 空テキストの場合、TextBoundsの上端に合わせる（Anchor::Centerを考慮）
+            let line_height = font_metrics.metrics().line_height(text_font.font_size);
+            let bounds_height = bounds.height.unwrap_or(line_height);
+            let y = bounds_height / 2.0 - line_height * 0.5; // テキスト中央付近に調整
+
+            return Vec3::new(x, y, 0.1);
         } else {
-            // TextBoundsがない場合は常に原点（Anchor::TopLeft基準）
-            info!("calculate_cursor_position: Empty text without bounds, returning origin: (0, 0, 0.1) (Anchor::TopLeft)");
+            // TextBoundsがない場合（レガシー対応）
+            // 注意: この分岐は新しい実装では使用されなくなる予定
             return Vec3::new(0.0, 0.0, 0.1);
         }
     }
@@ -326,19 +291,9 @@ fn calculate_cursor_position_with_layout_and_bounds(
     let layout_info =
         TextLayoutInfo::calculate(&display_text, text_font.font_size, font_metrics.metrics());
 
-    info!(
-        "calculate_cursor_position: TextLayoutInfo: line_count={}, line_starts={:?}",
-        layout_info.line_count, layout_info.line_starts
-    );
-
     // カーソルがある行と行内オフセットを取得
     let line_index = layout_info.char_pos_to_line(cursor_pos);
     let line_offset = layout_info.char_pos_to_line_offset(cursor_pos);
-
-    info!(
-        "calculate_cursor_position: Cursor at line_index={}, line_offset={}",
-        line_index, line_offset
-    );
 
     // 行の開始位置を取得
     let line_start = layout_info.line_starts[line_index];
@@ -348,28 +303,23 @@ fn calculate_cursor_position_with_layout_and_bounds(
         .take(line_offset)
         .collect();
 
-    info!(
-        "calculate_cursor_position: Line text from start to cursor: '{}'",
-        line_text
-    );
-
     // X座標を計算
     let text_width = font_metrics
         .metrics()
         .measure_text_width(&line_text, text_font.font_size);
 
-    info!(
-        "calculate_cursor_position: Text width to cursor: {}",
-        text_width
-    );
-
     // 行全体のテキストを取得（中央揃えと右揃えで必要）
     let full_line_text: String = if line_index + 1 < layout_info.line_starts.len() {
         let line_end = layout_info.line_starts[line_index + 1] - 1; // 改行文字を除く
+        let line_length = if line_end > line_start {
+            line_end - line_start
+        } else {
+            0
+        };
         display_text
             .chars()
             .skip(line_start)
-            .take(line_end - line_start)
+            .take(line_length)
             .collect()
     } else {
         display_text.chars().skip(line_start).collect()
@@ -378,62 +328,63 @@ fn calculate_cursor_position_with_layout_and_bounds(
         .metrics()
         .measure_text_width(&full_line_text, text_font.font_size);
 
-    info!(
-        "calculate_cursor_position: Full line text: '{}', full line width: {}",
-        full_line_text, full_line_width
-    );
-
-    // テキスト配置に応じてX座標を計算（Anchor::TopLeftを前提）
+    // テキスト配置に応じてX座標を計算（Anchor::Centerを前提）
     let x = if let Some(bounds) = text_bounds {
         let bounds_width = bounds.width.unwrap_or(0.0);
         let calculated_x = match text_layout.justify {
             JustifyText::Left => {
-                // 左揃え: Anchor::TopLeftなので、左端(0.0)からテキスト幅分右に移動
-                text_width
+                // 左揃え: Anchor::Centerなので、境界の左端から中央へのオフセットを引く
+                -bounds_width / 2.0 + text_width
             }
             JustifyText::Center => {
-                // 中央揃え（TextBounds内）: 境界の中央からテキスト行の中央位置を計算
-                bounds_width / 2.0 - full_line_width / 2.0 + text_width
-            }
-            JustifyText::Right => {
-                // 右揃え: 境界の右端から行全体の幅を引いてテキスト幅分右に移動
-                bounds_width - full_line_width + text_width
-            }
-            JustifyText::Justified => {
-                // Justified: 左揃えと同様（ワード間隔は自動調整される）
-                text_width
-            }
-        };
-        info!("calculate_cursor_position: With TextBounds(width={}), full_line_width={}, text_width={}, justify={:?}, calculated x={} (Anchor::TopLeft)", 
-              bounds_width, full_line_width, text_width, text_layout.justify, calculated_x);
-        calculated_x
-    } else {
-        // TextBoundsがない場合: Anchor::TopLeftでの動作
-        let calculated_x = match text_layout.justify {
-            JustifyText::Left => text_width,
-            JustifyText::Center => {
-                // 中央揃え（TextBoundsなし）: テキストが中央配置される
+                // 中央揃え（TextBounds内）: 中央から行の中央位置を計算
                 -full_line_width / 2.0 + text_width
             }
             JustifyText::Right => {
-                // 右揃え（TextBoundsなし）: 行全体を右側に配置
+                // 右揃え: 境界の右端から中央へのオフセット、そこから行全体の幅を引いてテキスト幅分右に移動
+                bounds_width / 2.0 - full_line_width + text_width
+            }
+            JustifyText::Justified => {
+                // Justified: 左揃えと同様（ワード間隔は自動調整される）
+                -bounds_width / 2.0 + text_width
+            }
+        };
+        calculated_x
+    } else {
+        // TextBoundsがない場合（レガシー対応）
+        // 注意: この分岐は新しい実装では使用されなくなる予定
+        // レガシーな動作では、TextBoundsなしで予測不可能な結果になる可能性がある
+        let calculated_x = match text_layout.justify {
+            JustifyText::Left => text_width,
+            JustifyText::Center => {
+                // 注意: この動作はBevyの内部レンダリングと一致しない可能性がある
+                -full_line_width / 2.0 + text_width
+            }
+            JustifyText::Right => {
+                // 注意: この動作はBevyの内部レンダリングと一致しない可能性がある
                 -full_line_width + text_width
             }
             JustifyText::Justified => text_width,
         };
-        info!("calculate_cursor_position: Without TextBounds, full_line_width={}, text_width={}, justify={:?}, calculated x={} (Anchor::TopLeft)", 
-              full_line_width, text_width, text_layout.justify, calculated_x);
         calculated_x
     };
 
-    // Y座標（行の高さ * 行番号）
+    // Y座標（Bevyのtext2d表示位置に正確に合わせる）
     let line_height = font_metrics.metrics().line_height(text_font.font_size);
-    let y = -(line_index as f32 * line_height);
+    let total_height = layout_info.line_count as f32 * line_height;
 
-    info!(
-        "calculate_cursor_position: Final position: x={}, y={}, z=0.1",
-        x, y
-    );
+    let y = if let Some(bounds) = text_bounds {
+        let bounds_height = bounds.height.unwrap_or(total_height);
+
+        // TextBoundsがある場合: 上揃えでテキストが配置される
+        // Anchor::Centerなので、境界の上端からの計算
+        let vertical_offset =
+            bounds_height / 2.0 - (line_index as f32 * line_height) - line_height * 0.5;
+        vertical_offset
+    } else {
+        // TextBoundsがない場合: Anchor::Centerでテキスト全体が中央配置
+        -(line_index as f32 * line_height) + line_height * 0.1
+    };
 
     Vec3::new(x, y, 0.1) // Z座標は少し前面に配置
 }
@@ -448,6 +399,7 @@ pub fn ime_position_system(
             &TextFont,
             &TextLayout,
             &bevy::text::TextBounds,
+            &bevy::sprite::Anchor,
         ),
         With<TextInputFocus>,
     >,
@@ -457,7 +409,9 @@ pub fn ime_position_system(
 ) {
     if let Ok(mut window) = windows.single_mut() {
         if window.ime_enabled {
-            for (state, text_transform, text_font, text_layout, text_bounds) in input_query.iter() {
+            for (state, text_transform, text_font, text_layout, text_bounds, _anchor) in
+                input_query.iter()
+            {
                 // カーソル位置を計算（テキスト配置を考慮）
                 let cursor_pos = calculate_cursor_position_with_layout_and_bounds(
                     state,

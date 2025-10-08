@@ -1,14 +1,17 @@
+use crate::components::{
+    ImePreEditState, InputIme, InputImeSettings, InputImeState, TextInputFocus,
+};
 use bevy::{
     input::keyboard::{Key, KeyboardInput},
     prelude::*,
     window::Ime,
 };
-use crate::components::{InputIme, ImePreEditState, TextInputFocus};
 
 /// キーボード入力処理システム
+/// Required Componentsにより、InputImeは自動的に必要なコンポーネントを含む
 pub fn keyboard_input_system(
     mut events: EventReader<KeyboardInput>,
-    mut query: Query<&mut InputIme, With<TextInputFocus>>,
+    mut query: Query<(&InputIme, &mut InputImeState, &InputImeSettings), With<TextInputFocus>>,
 ) {
     for event in events.read() {
         // キーが押された時のみ処理
@@ -16,36 +19,62 @@ pub fn keyboard_input_system(
             continue;
         }
 
-        for mut input_ime in query.iter_mut() {
+        for (_input_ime, mut state, settings) in query.iter_mut() {
             // IMEプリエディット中は通常の入力を無視
-            if input_ime.preedit_state().is_some() {
+            if state.preedit_state().is_some() {
                 continue;
             }
 
             match (&event.logical_key, &event.text) {
                 // Backspace キー
                 (Key::Backspace, _) => {
-                    if input_ime.cursor_pos() > 0 {
-                        input_ime.delete_char_before_cursor();
+                    if state.cursor_pos() > 0 {
+                        state.delete_char_before_cursor(settings);
                     }
                 }
-                
+
                 // 矢印キー
                 (Key::ArrowLeft, _) => {
-                    input_ime.move_cursor_left();
+                    state.move_cursor_left();
                 }
                 (Key::ArrowRight, _) => {
-                    input_ime.move_cursor_right();
+                    state.move_cursor_right();
                 }
-                
+                (Key::ArrowUp, _) => {
+                    state.move_cursor_up(settings);
+                }
+                (Key::ArrowDown, _) => {
+                    state.move_cursor_down(settings);
+                }
+
+                // Deleteキー
+                (Key::Delete, _) => {
+                    state.delete_char_after_cursor(settings);
+                }
+
+                // Home/Endキー
+                (Key::Home, _) => {
+                    state.move_cursor_to_line_start(settings);
+                }
+                (Key::End, _) => {
+                    state.move_cursor_to_line_end(settings);
+                }
+
+                // Enterキー（改行）
+                (Key::Enter, _) => {
+                    if settings.multiline {
+                        state.insert_str("\n", settings);
+                    }
+                }
+
                 // 通常の文字入力
                 (_, Some(inserted_text)) => {
                     // 制御文字フィルタリング
                     if inserted_text.chars().all(is_printable_char) {
-                        input_ime.insert_str(inserted_text);
+                        state.insert_str(inserted_text, settings);
                     }
                 }
-                
+
                 _ => {}
             }
         }
@@ -53,12 +82,13 @@ pub fn keyboard_input_system(
 }
 
 /// IMEイベント処理システム
+/// Required Componentsにより、InputImeは自動的に必要なコンポーネントを含む
 pub fn ime_event_system(
     mut events: EventReader<Ime>,
-    mut query: Query<&mut InputIme, With<TextInputFocus>>,
+    mut query: Query<(&InputIme, &mut InputImeState, &InputImeSettings), With<TextInputFocus>>,
 ) {
     for event in events.read() {
-        for mut input_ime in query.iter_mut() {
+        for (_input_ime, mut state, settings) in query.iter_mut() {
             match event {
                 Ime::Preedit { value, cursor, .. } => {
                     // プリエディット状態を更新
@@ -70,26 +100,26 @@ pub fn ime_event_system(
                             cursor: cursor.clone(),
                         })
                     };
-                    input_ime.set_preedit_state(preedit_state);
+                    state.set_preedit_state(preedit_state);
                 }
-                
+
                 Ime::Commit { value, .. } => {
                     // プリエディット状態をクリア
-                    input_ime.set_preedit_state(None);
-                    
+                    state.set_preedit_state(None);
+
                     // 確定されたテキストを挿入
                     if !value.is_empty() {
-                        input_ime.insert_str(value);
+                        state.insert_str(value, settings);
                     }
                 }
-                
+
                 Ime::Enabled { .. } => {
                     // IME有効化された
                 }
-                
+
                 Ime::Disabled { .. } => {
                     // IME無効化された
-                    input_ime.set_preedit_state(None);
+                    state.set_preedit_state(None);
                 }
             }
         }

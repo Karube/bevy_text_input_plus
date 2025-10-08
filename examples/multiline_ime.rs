@@ -53,7 +53,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     ));
 
     // メインの複数行テキスト入力フィールド
-    let (main_ime, main_settings) = InputIme::multiline();
+    let (main_ime, main_settings, main_layout) = InputIme::multiline();
     let text_font_20 = TextFont {
         font: font.clone(),
         font_size: 20.0,
@@ -62,19 +62,16 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.spawn((
         main_ime,
         main_settings.with_max_chars(1000),
+        main_layout,
         InputImeState::with_text("ここに日本語や英語を入力してください。\nEnterキーで改行できます。\nIME入力もサポートしています。"),
         text_font_20, // TextFontを明示的に追加
         TextColor(Color::WHITE),
-        TextLayout {
-            justify: JustifyText::Left,
-            ..default()
-        },
         Transform::from_xyz(0.0, 150.0, 0.0),
         MainTextArea,
     ));
 
     // 小さな複数行フィールド
-    let (small_ime, small_settings) = InputIme::multiline();
+    let (small_ime, small_settings, small_layout) = InputIme::multiline();
     let text_font_16 = TextFont {
         font: font.clone(),
         font_size: 16.0,
@@ -83,6 +80,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
     commands.spawn((
         small_ime,
         small_settings.with_max_chars(200),
+        small_layout,
         InputImeState::with_text("短いメモ"),
         text_font_16, // TextFontを明示的に追加
         TextColor(Color::srgb(0.8, 0.8, 1.0)),

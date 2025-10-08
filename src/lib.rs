@@ -1,4 +1,3 @@
-pub mod bundle;
 pub mod components;
 pub mod font_metrics;
 pub mod prelude;
@@ -28,7 +27,7 @@ impl Plugin for ImeTextInputPlusPlugin {
     fn build(&self, app: &mut App) {
         // リソースの初期化
         app.init_resource::<font_metrics::FontMetricsResource>();
-        
+
         // システムの追加
         app.add_systems(
             Update,
@@ -41,39 +40,33 @@ impl Plugin for ImeTextInputPlusPlugin {
                 // 入力処理を後で実行
                 systems::input::keyboard_input_system,
                 systems::input::ime_event_system,
-            ).chain().before(RenderSystems),
+            )
+                .chain()
+                .before(RenderSystems),
         );
-        
+
         app.add_systems(
             Update,
             (
                 // レンダリングを後で実行
-                systems::render::text_render_system, // 再度有効化
-                systems::render::ime_position_system, // IME候補ウィンドウ位置更新
+                systems::render::text_render_system,
+                systems::render::ime_position_system,
                 systems::render::cursor_init_system,
                 systems::render::cursor_update_system,
                 systems::render::cursor_cleanup_system,
                 systems::render::cursor_blink_system,
                 systems::render::cursor_focus_reset_system,
-                // systems::render::preedit_underline_system,
                 // 境界線管理システム
+                systems::border::textbounds_to_border_sync_system,
                 systems::border::border_management_system,
                 systems::border::border_color_update_system,
-            ).in_set(RenderSystems),
+            )
+                .in_set(RenderSystems),
         );
-        
-        // 起動時のシステム
-        // app.add_systems(
-        //     Startup,
-        //     systems::render::setup_cursor_blink_system,
-        // );
-        
+
         // 初期化後のシステム（PostStartup で実行）
-        app.add_systems(
-            PostStartup,
-            systems::focus::initialize_focus_state,
-        );
-        
+        app.add_systems(PostStartup, systems::focus::initialize_focus_state);
+
         // カーソル点滅設定を保存
         app.insert_resource(CursorBlinkConfig {
             interval: self.cursor_blink_interval,
@@ -88,7 +81,9 @@ pub struct CursorBlinkConfig {
 }
 
 // 公開API
-pub use bundle::*;
 pub use components::*;
 pub use font_metrics::*;
 pub use undo_redo::*;
+
+// 新しいカスタムコンポーネントを明示的に公開
+pub use components::{InputIme, InputImeFocus, InputImeSettings, InputImeState};
